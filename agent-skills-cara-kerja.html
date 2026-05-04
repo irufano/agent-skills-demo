@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cara Kerja Agent Skills</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0f1117;
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #f8fafc;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    text-align: center;
+    font-size: 0.82rem;
+    color: #64748b;
+    margin-bottom: 28px;
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .tab {
+    padding: 7px 16px;
+    border-radius: 20px;
+    border: 1px solid #2d3748;
+    background: #1a1f2e;
+    color: #94a3b8;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+  .tab:hover { border-color: #4f46e5; color: #a5b4fc; }
+  .tab.active { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── PANEL 1: PROGRESSIVE DISCLOSURE ── */
+  .stage-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 700px;
+    margin: 0 auto;
+  }
+
+  .stage {
+    border-radius: 12px;
+    border: 1px solid #2d3748;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+  .stage.active-stage { border-color: #4f46e5; }
+
+  .stage-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: #1a1f2e;
+    cursor: pointer;
+  }
+  .stage-badge {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; font-weight: 700;
+    flex-shrink: 0;
+  }
+  .badge-1 { background: #1e3a5f; color: #60a5fa; }
+  .badge-2 { background: #1e3a2f; color: #34d399; }
+  .badge-3 { background: #3a1e2f; color: #f472b6; }
+
+  .stage-title { flex: 1; }
+  .stage-title h3 { font-size: 0.92rem; font-weight: 600; color: #f1f5f9; }
+  .stage-title p { font-size: 0.75rem; color: #64748b; margin-top: 1px; }
+
+  .stage-token {
+    font-size: 0.72rem;
+    padding: 3px 9px;
+    border-radius: 10px;
+    font-weight: 600;
+  }
+  .token-low { background: #1e3a5f; color: #60a5fa; }
+  .token-mid { background: #1e3a2f; color: #34d399; }
+  .token-high { background: #3a1e2f; color: #f472b6; }
+
+  .stage-body {
+    padding: 0 16px;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.4s ease, padding 0.3s;
+  }
+  .stage-body.open {
+    max-height: 500px;
+    padding: 14px 16px;
+  }
+
+  .file-viz {
+    background: #0d1117;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.75rem;
+    line-height: 1.8;
+    border: 1px solid #2d3748;
+    margin-bottom: 10px;
+  }
+  .loaded { color: #34d399; }
+  .dimmed { color: #374151; }
+  .highlight { color: #fbbf24; }
+  .label-tag {
+    font-size: 0.65rem;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 6px;
+    font-family: system-ui;
+    vertical-align: middle;
+  }
+  .tag-loaded { background: #1e3a2f; color: #34d399; }
+  .tag-skip { background: #1f2937; color: #4b5563; }
+  .tag-ondemand { background: #3a2010; color: #fb923c; }
+
+  .stage-note {
+    font-size: 0.78rem;
+    color: #94a3b8;
+    line-height: 1.6;
+    padding: 8px 12px;
+    background: #1a1f2e;
+    border-radius: 8px;
+    border-left: 3px solid #4f46e5;
+  }
+
+  /* ── PANEL 2: FLOW DIAGRAM ── */
+  .flow {
+    max-width: 560px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .flow-step {
+    width: 100%;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.4s, transform 0.4s;
+  }
+  .flow-step.visible { opacity: 1; transform: translateY(0); }
+
+  .flow-line {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+    width: 36px;
+  }
+  .flow-dot {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+  .flow-connector {
+    width: 2px;
+    height: 28px;
+    background: linear-gradient(to bottom, #4f46e5, #1a1f2e);
+    margin: 2px 0;
+  }
+  .flow-content {
+    flex: 1;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid #2d3748;
+    background: #1a1f2e;
+    margin-bottom: 4px;
+  }
+  .flow-content h4 { font-size: 0.85rem; font-weight: 600; color: #f1f5f9; margin-bottom: 2px; }
+  .flow-content p { font-size: 0.75rem; color: #64748b; line-height: 1.5; }
+  .flow-content code {
+    font-size: 0.72rem;
+    background: #0d1117;
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: #a5b4fc;
+  }
+
+  .flow-dot-startup { background: #1e3a5f; }
+  .flow-dot-match   { background: #2d1a4f; }
+  .flow-dot-load    { background: #1e3a2f; }
+  .flow-dot-exec    { background: #3a2010; }
+  .flow-dot-done    { background: #1a3a1e; }
+
+  /* ── PANEL 3: PERBANDINGAN ── */
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    max-width: 700px;
+    margin: 0 auto 20px;
+  }
+  @media (max-width: 500px) { .compare-grid { grid-template-columns: 1fr; } }
+
+  .compare-card {
+    border-radius: 12px;
+    border: 1px solid #2d3748;
+    background: #1a1f2e;
+    padding: 16px;
+  }
+  .compare-card h3 {
+    font-size: 0.85rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #2d3748;
+  }
+  .compare-card.bad h3 { color: #f87171; }
+  .compare-card.good h3 { color: #34d399; }
+
+  .bar-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .bar-label { font-size: 0.72rem; color: #94a3b8; width: 80px; flex-shrink: 0; }
+  .bar-track {
+    flex: 1;
+    height: 10px;
+    background: #0d1117;
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 5px;
+    width: 0%;
+    transition: width 1s ease;
+  }
+  .bar-val { font-size: 0.7rem; color: #64748b; width: 40px; text-align: right; }
+
+  .bar-bad { background: #7f1d1d; }
+  .bar-good { background: #14532d; }
+  .bar-accent { background: #4f46e5; }
+
+  .insight-box {
+    max-width: 700px;
+    margin: 0 auto;
+    background: #1a1f2e;
+    border: 1px solid #4f46e5;
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 0.8rem;
+    color: #c7d2fe;
+    line-height: 1.7;
+  }
+  .insight-box strong { color: #a5b4fc; }
+
+  /* ANIMATE BUTTON */
+  .btn-run {
+    display: block;
+    margin: 16px auto 0;
+    padding: 9px 24px;
+    background: #4f46e5;
+    color: #fff;
+    border: none;
+    border-radius: 20px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .btn-run:hover { background: #4338ca; }
+</style>
+</head>
+<body>
+
+<h1>⚙️ Cara Kerja Agent Skills</h1>
+<p class="subtitle">Klik tab untuk eksplorasi — semua interaktif</p>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('progressive')">📦 Progressive Disclosure</div>
+  <div class="tab" onclick="switchTab('flow')">🔄 Alur Lengkap</div>
+  <div class="tab" onclick="switchTab('compare')">📊 Tanpa vs Dengan Skills</div>
+</div>
+
+<!-- ══ PANEL 1: PROGRESSIVE DISCLOSURE ══ -->
+<div class="panel active" id="panel-progressive">
+  <div class="stage-container">
+
+    <div class="stage" id="s1">
+      <div class="stage-header" onclick="toggleStage('s1')">
+        <div class="stage-badge badge-1">L1</div>
+        <div class="stage-title">
+          <h3>Startup — Hanya Nama & Deskripsi</h3>
+          <p>Dimuat saat agent pertama kali aktif</p>
+        </div>
+        <span class="stage-token token-low">~40 token/skill</span>
+      </div>
+      <div class="stage-body open" id="body-s1">
+        <div class="file-viz">
+<span class="dimmed">skill-kamu/</span><br>
+<span class="dimmed">├── SKILL.md</span><br>
+<span class="loaded">│   ├── name: rekap-harian <span class="label-tag tag-loaded">✓ dimuat</span></span><br>
+<span class="loaded">│   ├── description: "Buat daily report..." <span class="label-tag tag-loaded">✓ dimuat</span></span><br>
+<span class="dimmed">│   └── [isi instruksi... 200 baris] <span class="label-tag tag-skip">⊘ skip</span></span><br>
+<span class="dimmed">├── references/ <span class="label-tag tag-skip">⊘ skip</span></span><br>
+<span class="dimmed">└── scripts/ <span class="label-tag tag-skip">⊘ skip</span></span>
+        </div>
+        <div class="stage-note">
+          Agent cukup tahu <strong>nama</strong> dan <strong>kapan harus dipakai</strong>. Bayangkan ini seperti daftar isi buku — agent tahu judul bab, belum baca isinya. Kalau kamu punya 50 skill, hanya 50 × 40 = ~2.000 token yang terpakai di awal.
+        </div>
+      </div>
+    </div>
+
+    <div class="stage" id="s2">
+      <div class="stage-header" onclick="toggleStage('s2')">
+        <div class="stage-badge badge-2">L2</div>
+        <div class="stage-title">
+          <h3>Aktivasi — SKILL.md Penuh Dimuat</h3>
+          <p>Hanya jika instruksi user cocok dengan deskripsi skill</p>
+        </div>
+        <span class="stage-token token-mid">&lt; 5.000 token</span>
+      </div>
+      <div class="stage-body" id="body-s2">
+        <div class="file-viz">
+<span class="dimmed">skill-kamu/</span><br>
+<span class="dimmed">├── SKILL.md</span><br>
+<span class="dimmed">│   ├── name: rekap-harian</span><br>
+<span class="dimmed">│   ├── description: "Buat daily report..."</span><br>
+<span class="loaded">│   └── [isi instruksi lengkap] <span class="label-tag tag-loaded">✓ dimuat sekarang</span></span><br>
+<span class="dimmed">├── references/ <span class="label-tag tag-skip">⊘ belum</span></span><br>
+<span class="dimmed">└── scripts/ <span class="label-tag tag-skip">⊘ belum</span></span>
+        </div>
+        <div class="stage-note">
+          <strong>Trigger:</strong> User bilang <em>"buat rekap harian saya"</em> → agent cocokkan ke deskripsi skill → muat instruksi penuh. Proses pencocokan ini berbasis <strong>semantic matching</strong>, bukan exact keyword.
+        </div>
+      </div>
+    </div>
+
+    <div class="stage" id="s3">
+      <div class="stage-header" onclick="toggleStage('s3')">
+        <div class="stage-badge badge-3">L3</div>
+        <div class="stage-title">
+          <h3>Eksekusi — Referensi & Script On-Demand</h3>
+          <p>Hanya file yang benar-benar dibutuhkan untuk tugas ini</p>
+        </div>
+        <span class="stage-token token-high">output script saja</span>
+      </div>
+      <div class="stage-body" id="body-s3">
+        <div class="file-viz">
+<span class="dimmed">skill-kamu/</span><br>
+<span class="dimmed">├── SKILL.md ✓</span><br>
+<span class="loaded">├── references/</span><br>
+<span class="loaded">│   └── coding-standards.md <span class="label-tag tag-loaded">✓ dibaca</span></span><br>
+<span class="loaded">└── scripts/</span><br>
+<span class="loaded">    └── hitung-kompleksitas.py <span class="label-tag tag-ondemand">▶ dijalankan → output saja</span></span>
+        </div>
+        <div class="stage-note">
+          <strong>Kunci:</strong> Ketika script dijalankan, <strong>kode Python-nya tidak masuk context window</strong> — hanya outputnya (misal: <code>"CC: 8, Risiko: 🟡 SEDANG"</code>). Ini menghemat ratusan token sekaligus menjaga context tetap bersih.
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ PANEL 2: FLOW ══ -->
+<div class="panel" id="panel-flow">
+  <div class="flow" id="flow-container">
+
+    <div class="flow-step" id="f1">
+      <div class="flow-line">
+        <div class="flow-dot flow-dot-startup">🚀</div>
+        <div class="flow-connector"></div>
+      </div>
+      <div class="flow-content">
+        <h4>1. Startup — Scan Skills Directory</h4>
+        <p>Agent baca semua <code>SKILL.md</code> di direktori, tapi hanya ambil <code>name</code> dan <code>description</code>. Sisanya diabaikan. Hasilnya: daftar singkat semua skill yang tersedia.</p>
+      </div>
+    </div>
+
+    <div class="flow-step" id="f2">
+      <div class="flow-line">
+        <div class="flow-dot flow-dot-match">🎯</div>
+        <div class="flow-connector"></div>
+      </div>
+      <div class="flow-content">
+        <h4>2. User Beri Instruksi</h4>
+        <p>Agent bandingkan instruksi user dengan semua deskripsi skill via <strong>semantic matching</strong>. Tidak perlu kata kunci exact — "tolong buatin daily report" akan cocok dengan skill bertrigger "rekap harian".</p>
+      </div>
+    </div>
+
+    <div class="flow-step" id="f3">
+      <div class="flow-line">
+        <div class="flow-dot flow-dot-load">📂</div>
+        <div class="flow-connector"></div>
+      </div>
+      <div class="flow-content">
+        <h4>3. Muat SKILL.md Penuh</h4>
+        <p>Jika ada skill yang cocok, agent panggil <code>load_skill</code> untuk muat instruksi lengkap ke context window. Kalau tidak ada yang cocok, agent lanjut dengan pengetahuan umumnya saja.</p>
+      </div>
+    </div>
+
+    <div class="flow-step" id="f4">
+      <div class="flow-line">
+        <div class="flow-dot flow-dot-exec">⚡</div>
+        <div class="flow-connector"></div>
+      </div>
+      <div class="flow-content">
+        <h4>4. Eksekusi + Ambil Sumber Tambahan</h4>
+        <p>Saat menjalankan instruksi, agent baca referensi via <code>read_skill_resource</code> atau jalankan script via <code>run_skill_script</code> — tapi hanya yang disebutkan dalam instruksi dan hanya saat diperlukan.</p>
+      </div>
+    </div>
+
+    <div class="flow-step" id="f5">
+      <div class="flow-line">
+        <div class="flow-dot flow-dot-done">✅</div>
+      </div>
+      <div class="flow-content">
+        <h4>5. Hasil ke User</h4>
+        <p>Tugas selesai dengan output yang konsisten sesuai format yang didefinisikan di skill — bukan tebak-tebakan format tiap sesi.</p>
+      </div>
+    </div>
+
+  </div>
+  <button class="btn-run" onclick="animateFlow()">▶ Animasikan Ulang</button>
+</div>
+
+<!-- ══ PANEL 3: PERBANDINGAN ══ -->
+<div class="panel" id="panel-compare">
+  <div class="compare-grid">
+    <div class="compare-card bad">
+      <h3>❌ Tanpa Skills (Load Semua)</h3>
+      <div class="bar-item">
+        <span class="bar-label">Skill A</span>
+        <div class="bar-track"><div class="bar-fill bar-bad" data-w="90" style="width:0%"></div></div>
+        <span class="bar-val">~3.000</span>
+      </div>
+      <div class="bar-item">
+        <span class="bar-label">Skill B</span>
+        <div class="bar-track"><div class="bar-fill bar-bad" data-w="75" style="width:0%"></div></div>
+        <span class="bar-val">~2.500</span>
+      </div>
+      <div class="bar-item">
+        <span class="bar-label">Skill C</span>
+        <div class="bar-track"><div class="bar-fill bar-bad" data-w="60" style="width:0%"></div></div>
+        <span class="bar-val">~2.000</span>
+      </div>
+      <div class="bar-item">
+        <span class="bar-label">Skill D</span>
+        <div class="bar-track"><div class="bar-fill bar-bad" data-w="80" style="width:0%"></div></div>
+        <span class="bar-val">~2.700</span>
+      </div>
+      <div class="bar-item">
+        <span class="bar-label" style="font-weight:700; color:#f87171">TOTAL</span>
+        <div class="bar-track"><div class="bar-fill" style="background:#7f1d1d; width:0%" data-w="100"></div></div>
+        <span class="bar-val" style="color:#f87171">~10.200</span>
+      </div>
+    </div>
+
+    <div class="compare-card good">
+      <h3>✅ Dengan Progressive Disclosure</h3>
+      <div class="bar-item">
+        <span class="bar-label">Skill A</span>
+        <div class="bar-track"><div class="bar-fill bar-good" data-w="4" style="width:0%"></div></div>
+        <span class="bar-val">~40</span>
+      </div>
+      <div class="bar-item">
+        <span class="bar-label">Skill B</span>
+        <div class="bar-track"><div class="bar-fill bar-good" data-w="4" style="width:0%"></div></div>
+        <span class="bar-val">~40</span>
+      </div>
+      <div class="bar-item">
+        <span class="bar-label">Skill C ✓</span>
+        <div class="bar-track"><div class="bar-fill bar-accent" data-w="50" style="width:0%"></div></div>
+        <span class="bar-val">~1.800</span>
+      </div>
+      <div class="bar-item">
+        <span class="bar-label">Skill D</span>
+        <div class="bar-track"><div class="bar-fill bar-good" data-w="4" style="width:0%"></div></div>
+        <span class="bar-val">~40</span>
+      </div>
+      <div class="bar-item">
+        <span class="bar-label" style="font-weight:700; color:#34d399">TOTAL</span>
+        <div class="bar-track"><div class="bar-fill" style="background:#14532d; width:0%" data-w="18"></div></div>
+        <span class="bar-val" style="color:#34d399">~1.920</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="insight-box">
+    💡 <strong>Hasilnya:</strong> Dengan 4 skill terdaftar tapi hanya 1 yang aktif, token yang terpakai hanya <strong>~1.920</strong> dibanding <strong>~10.200</strong> jika semuanya dimuat — hemat <strong>81%</strong> context window. Semakin banyak skill yang kamu daftarkan, semakin besar keunggulan progressive disclosure ini.
+  </div>
+
+  <button class="btn-run" onclick="animateBars()">▶ Animasikan Ulang</button>
+</div>
+
+<script>
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach((t,i) => {
+      const names = ['progressive','flow','compare'];
+      t.classList.toggle('active', names[i] === name);
+    });
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+
+    if (name === 'flow') animateFlow();
+    if (name === 'compare') animateBars();
+  }
+
+  function toggleStage(id) {
+    const body = document.getElementById('body-' + id);
+    const stage = document.getElementById(id);
+    const isOpen = body.classList.contains('open');
+    body.classList.toggle('open', !isOpen);
+    stage.classList.toggle('active-stage', !isOpen);
+  }
+
+  function animateFlow() {
+    const steps = document.querySelectorAll('.flow-step');
+    steps.forEach(s => { s.classList.remove('visible'); });
+    steps.forEach((s, i) => {
+      setTimeout(() => s.classList.add('visible'), i * 300 + 100);
+    });
+  }
+
+  function animateBars() {
+    document.querySelectorAll('.bar-fill').forEach(b => { b.style.width = '0%'; });
+    setTimeout(() => {
+      document.querySelectorAll('.bar-fill').forEach(b => {
+        b.style.width = b.dataset.w + '%';
+      });
+    }, 200);
+  }
+
+  // Init flow animation on load
+  setTimeout(animateFlow, 300);
+</script>
+</body>
+</html>
